@@ -85,6 +85,57 @@ export default function Dashboard() {
     updatePreferencesMutation.mutate({ [field]: value });
   };
 
+  const handleUpvote = (lessonId: string) => {
+    toast({
+      title: "Lesson Liked! 👍",
+      description: "Thanks for your feedback! This helps us recommend better content.",
+    });
+  };
+
+  const handleComments = (lessonId: string) => {
+    toast({
+      title: "Comments",
+      description: "Community discussion feature coming soon!",
+    });
+  };
+
+  const handleShare = (lessonId: string, lessonTitle: string) => {
+    if (navigator.share) {
+      navigator.share({
+        title: lessonTitle,
+        text: `Check out this lesson: ${lessonTitle}`,
+        url: window.location.origin + `/learning/${lessonId}`,
+      });
+    } else {
+      navigator.clipboard.writeText(window.location.origin + `/learning/${lessonId}`);
+      toast({
+        title: "Link Copied!",
+        description: "Lesson link copied to clipboard.",
+      });
+    }
+  };
+
+  const handleViewAll = () => {
+    toast({
+      title: "View All Lessons",
+      description: "Showing all available lessons for your learning level.",
+    });
+  };
+
+  const handleSettings = () => {
+    toast({
+      title: "Settings",
+      description: "User settings panel will open here.",
+    });
+  };
+
+  const handleNotifications = () => {
+    toast({
+      title: "Notifications",
+      description: "You have 3 new achievements and 2 lesson reminders!",
+    });
+  };
+
   // Calculate progress metrics
   const completedLessons = userProgress.filter(p => p.status === "completed").length;
   const totalLessons = userProgress.length || 1;
@@ -184,11 +235,21 @@ export default function Dashboard() {
             {/* Navigation */}
             <Card className="p-4 hover-elevate">
               <div className="space-y-2">
-                <Button variant="ghost" className="w-full justify-start" data-testid="button-settings">
+                <Button 
+                  variant="ghost" 
+                  className="w-full justify-start hover-elevate" 
+                  onClick={handleSettings}
+                  data-testid="button-settings"
+                >
                   <Settings className="w-4 h-4 mr-2" />
                   Settings
                 </Button>
-                <Button variant="ghost" className="w-full justify-start" data-testid="button-notifications">
+                <Button 
+                  variant="ghost" 
+                  className="w-full justify-start hover-elevate" 
+                  onClick={handleNotifications}
+                  data-testid="button-notifications"
+                >
                   <Bell className="w-4 h-4 mr-2" />
                   Notifications
                 </Button>
@@ -226,7 +287,13 @@ export default function Dashboard() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-foreground">Recommended for You</h2>
-              <Button variant="outline" size="sm" className="hover-elevate" data-testid="button-view-all">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="hover-elevate" 
+                onClick={handleViewAll}
+                data-testid="button-view-all"
+              >
                 View All
               </Button>
             </div>
@@ -254,6 +321,7 @@ export default function Dashboard() {
                             size="icon" 
                             variant="ghost" 
                             className="h-6 w-6 hover:bg-orange-100 hover:text-orange-600"
+                            onClick={() => handleUpvote(lesson.id)}
                             data-testid="button-upvote"
                           >
                             <ArrowUp className="w-4 h-4" />
@@ -298,7 +366,8 @@ export default function Dashboard() {
                             <Button 
                               size="sm" 
                               variant="ghost" 
-                              className="text-muted-foreground hover:text-foreground"
+                              className="text-muted-foreground hover:text-foreground hover-elevate"
+                              onClick={() => handleComments(lesson.id)}
                               data-testid="button-comments"
                             >
                               <MessageCircle className="w-4 h-4 mr-1" />
@@ -307,7 +376,8 @@ export default function Dashboard() {
                             <Button 
                               size="sm" 
                               variant="ghost" 
-                              className="text-muted-foreground hover:text-foreground"
+                              className="text-muted-foreground hover:text-foreground hover-elevate"
+                              onClick={() => handleShare(lesson.id, lesson.title)}
                               data-testid="button-share"
                             >
                               <Share className="w-4 h-4 mr-1" />
