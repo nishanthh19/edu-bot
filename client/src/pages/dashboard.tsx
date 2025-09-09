@@ -3,14 +3,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Separator } from "@/components/ui/separator";
+import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { TrendingUp, Award, Flame, Clock } from "lucide-react";
-import ContentCard from "@/components/ContentCard";
-import ProgressChart from "@/components/ProgressChart";
+import { TrendingUp, Award, Flame, Clock, BookOpen, Calculator, Beaker, ArrowUp, MessageCircle, Share, ChevronRight, Settings, Bell } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
-import { Lesson, LearningPreferences, LearningStreak } from "@shared/schema";
+import { Lesson, LearningPreferences, LearningStreak, UserProgress, Recommendation } from "@shared/schema";
 import { Link } from "wouter";
+import { motion } from "framer-motion";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -18,30 +20,30 @@ export default function Dashboard() {
   const queryClient = useQueryClient();
 
   // Fetch user preferences
-  const { data: preferences, isLoading: preferencesLoading } = useQuery({
+  const { data: preferences, isLoading: preferencesLoading } = useQuery<LearningPreferences>({
     queryKey: ["/api/users", user?.id, "preferences"],
     enabled: !!user?.id,
   });
 
   // Fetch learning streak
-  const { data: streak } = useQuery({
+  const { data: streak } = useQuery<LearningStreak>({
     queryKey: ["/api/users", user?.id, "streak"],
     enabled: !!user?.id,
   });
 
   // Fetch recommended lessons
-  const { data: recommendations = [], isLoading: recommendationsLoading } = useQuery({
+  const { data: recommendations = [], isLoading: recommendationsLoading } = useQuery<(Recommendation & { lesson: Lesson })[]>({
     queryKey: ["/api/users", user?.id, "recommendations"],
     enabled: !!user?.id,
   });
 
   // Fetch all lessons as fallback
-  const { data: allLessons = [] } = useQuery({
+  const { data: allLessons = [] } = useQuery<Lesson[]>({
     queryKey: ["/api/lessons"],
   });
 
   // Fetch user progress
-  const { data: userProgress = [] } = useQuery({
+  const { data: userProgress = [] } = useQuery<UserProgress[]>({
     queryKey: ["/api/users", user?.id, "progress"],
     enabled: !!user?.id,
   });
@@ -94,121 +96,252 @@ export default function Dashboard() {
   // Use recommendations if available, otherwise show general lessons
   const displayLessons = recommendations.length > 0 
     ? recommendations.map(r => r.lesson).filter(Boolean)
-    : allLessons.slice(0, 3);
+    : allLessons.slice(0, 6);
+
+  const getSubjectIcon = (subject: string) => {
+    switch (subject.toLowerCase()) {
+      case "math":
+      case "mathematics":
+        return <Calculator className="w-4 h-4" />;
+      case "science":
+        return <Beaker className="w-4 h-4" />;
+      case "reading":
+        return <BookOpen className="w-4 h-4" />;
+      default:
+        return <BookOpen className="w-4 h-4" />;
+    }
+  };
+
+  const getSubjectColor = (subject: string) => {
+    switch (subject.toLowerCase()) {
+      case "math":
+      case "mathematics":
+        return "text-orange-600";
+      case "science":
+        return "text-blue-600";
+      case "reading":
+        return "text-green-600";
+      default:
+        return "text-gray-600";
+    }
+  };
 
   return (
-    <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-background">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="mb-12">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">
-                Welcome back, {user.firstName}! 👋
-              </h1>
-              <p className="text-xl text-muted-foreground">Ready for another amazing learning adventure?</p>
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+      <div className="max-w-7xl mx-auto grid lg:grid-cols-4 gap-6">
+        {/* Sidebar */}
+        <div className="lg:col-span-1">
+          <div className="sticky top-4 space-y-4">
+            {/* User Profile Card */}
+            <Card className="p-4 hover-elevate">
+              <div className="flex items-center space-x-3 mb-4">
+                <Avatar className="w-12 h-12">
+                  <AvatarFallback className="bg-gradient-to-br from-blue-500 to-purple-600 text-white font-semibold">
+                    {user ? `${user.firstName[0]}${user.lastName[0]}` : "U"}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <h3 className="font-semibold text-foreground">{user.firstName} {user.lastName}</h3>
+                  <p className="text-sm text-muted-foreground">{user.grade}</p>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Streak</span>
+                  <Badge variant="secondary" className="bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300">
+                    <Flame className="w-3 h-3 mr-1" />
+                    {streak?.currentStreak || 0} days
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Level</span>
+                  <Badge variant="secondary">
+                    {Math.floor((streak?.currentStreak || 0) / 5) + 1}
+                  </Badge>
+                </div>
+              </div>
+            </Card>
+
+            {/* Quick Stats */}
+            <Card className="p-4 hover-elevate">
+              <h4 className="font-medium mb-3">Today's Progress</h4>
+              <div className="space-y-3">
+                <div>
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className="text-muted-foreground">Completion</span>
+                    <span className="font-medium">{completionPercentage}%</span>
+                  </div>
+                  <Progress value={completionPercentage} className="h-2" />
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Avg Score</span>
+                  <span className="font-medium">{averageScore}</span>
+                </div>
+              </div>
+            </Card>
+
+            {/* Navigation */}
+            <Card className="p-4 hover-elevate">
+              <div className="space-y-2">
+                <Button variant="ghost" className="w-full justify-start" data-testid="button-settings">
+                  <Settings className="w-4 h-4 mr-2" />
+                  Settings
+                </Button>
+                <Button variant="ghost" className="w-full justify-start" data-testid="button-notifications">
+                  <Bell className="w-4 h-4 mr-2" />
+                  Notifications
+                </Button>
+                <Link href="/admin">
+                  <Button variant="ghost" className="w-full justify-start" data-testid="button-admin">
+                    <TrendingUp className="w-4 h-4 mr-2" />
+                    Admin Panel
+                  </Button>
+                </Link>
+              </div>
+            </Card>
+          </div>
+        </div>
+
+        {/* Main Content */}
+        <div className="lg:col-span-3 space-y-4">
+
+          {/* Welcome Header */}
+          <Card className="p-6 border-l-4 border-l-blue-500 hover-elevate">
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-xl font-bold text-foreground mb-1">
+                  Welcome back, {user.firstName}!
+                </h1>
+                <p className="text-muted-foreground">Ready for another learning session?</p>
+              </div>
+              <div className="text-right">
+                <div className="text-2xl font-bold text-blue-600">{completionPercentage}%</div>
+                <div className="text-xs text-muted-foreground">Today's Progress</div>
+              </div>
+            </div>
+          </Card>
+
+          {/* Recommended Lessons - Reddit Style Posts */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-foreground">Recommended for You</h2>
+              <Button variant="outline" size="sm" className="hover-elevate" data-testid="button-view-all">
+                View All
+              </Button>
             </div>
             
-            <div className="mt-6 md:mt-0 flex items-center space-x-4">
-              <Badge variant="secondary" className="bg-chart-2/10 text-chart-2 border-chart-2/20">
-                🔥 {streak?.currentStreak || 0}-day streak!
-              </Badge>
-              <Badge variant="secondary" className="bg-chart-4/10 text-chart-4 border-chart-4/20">
-                ⭐ Level {Math.floor((streak?.currentStreak || 0) / 5) + 1}
-              </Badge>
-            </div>
-          </div>
-        </div>
-
-        {/* Progress Overview */}
-        <div className="grid lg:grid-cols-3 gap-8 mb-12">
-          <Card className="hover-elevate">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Today's Progress</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{completionPercentage}%</div>
-              <p className="text-xs text-muted-foreground">
-                {completedLessons} of {totalLessons} lessons completed
-              </p>
-              <ProgressChart percentage={completionPercentage} />
-            </CardContent>
-          </Card>
-          
-          <Card className="hover-elevate">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Average Score</CardTitle>
-              <Award className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{averageScore}</div>
-              <p className="text-xs text-muted-foreground">
-                Keep up the great work!
-              </p>
-            </CardContent>
-          </Card>
-          
-          <Card className="hover-elevate">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Learning Streak</CardTitle>
-              <Flame className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{streak?.currentStreak || 0}</div>
-              <p className="text-xs text-muted-foreground">
-                Days in a row!
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Personalized Recommendations */}
-        <div className="mb-12">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-2xl md:text-3xl font-bold text-foreground">Recommended for You</h2>
-            <Button variant="outline" className="hover-elevate" data-testid="button-view-all">
-              View All
-            </Button>
-          </div>
-          
-          {recommendationsLoading ? (
-            <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="h-64 bg-muted animate-pulse rounded-2xl" />
-              ))}
-            </div>
-          ) : (
-            <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6">
-              {displayLessons.map((lesson: Lesson) => (
-                <ContentCard key={lesson.id} lesson={lesson} />
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Learning Preferences */}
-        <Card className="hover-elevate">
-          <CardHeader>
-            <CardTitle className="text-2xl font-bold">Learning Preferences</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {preferencesLoading ? (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {recommendationsLoading ? (
+              <div className="space-y-4">
                 {[1, 2, 3].map(i => (
-                  <div key={i} className="h-20 bg-muted animate-pulse rounded-xl" />
+                  <div key={i} className="h-32 bg-muted animate-pulse rounded-xl" />
                 ))}
               </div>
             ) : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="space-y-3">
+                {displayLessons.map((lesson: Lesson, index: number) => (
+                  <motion.div
+                    key={lesson.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: index * 0.1 }}
+                  >
+                    <Card className="p-4 hover-elevate cursor-pointer border-l-4 border-l-transparent hover:border-l-blue-500 transition-all" data-testid={`lesson-card-${lesson.id}`}>
+                      <div className="flex items-start space-x-4">
+                        {/* Vote-like section */}
+                        <div className="flex flex-col items-center space-y-1 pt-1">
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            className="h-6 w-6 hover:bg-orange-100 hover:text-orange-600"
+                            data-testid="button-upvote"
+                          >
+                            <ArrowUp className="w-4 h-4" />
+                          </Button>
+                          <span className="text-xs font-medium text-muted-foreground">{85 + index * 3}</span>
+                        </div>
+                        
+                        {/* Content */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center space-x-2 mb-2">
+                            <Badge variant="secondary" className={`text-xs ${getSubjectColor(lesson.subject)}`}>
+                              {getSubjectIcon(lesson.subject)}
+                              <span className="ml-1">{lesson.subject}</span>
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">•</span>
+                            <span className="text-xs text-muted-foreground">{lesson.difficultyLevel}</span>
+                            <span className="text-xs text-muted-foreground">•</span>
+                            <div className="flex items-center text-xs text-muted-foreground">
+                              <Clock className="w-3 h-3 mr-1" />
+                              {lesson.estimatedDuration} min
+                            </div>
+                          </div>
+                          
+                          <Link href={`/learning/${lesson.id}`}>
+                            <h3 className="font-semibold text-foreground hover:text-blue-600 transition-colors mb-1 cursor-pointer" data-testid="lesson-title">
+                              {lesson.title}
+                            </h3>
+                          </Link>
+                          
+                          <p className="text-sm text-muted-foreground mb-3 line-clamp-2" data-testid="lesson-description">
+                            {lesson.description}
+                          </p>
+                          
+                          {/* Action buttons */}
+                          <div className="flex items-center space-x-4">
+                            <Link href={`/learning/${lesson.id}`}>
+                              <Button size="sm" className="hover-elevate" data-testid="button-start-lesson">
+                                Start Learning
+                                <ChevronRight className="w-4 h-4 ml-1" />
+                              </Button>
+                            </Link>
+                            <Button 
+                              size="sm" 
+                              variant="ghost" 
+                              className="text-muted-foreground hover:text-foreground"
+                              data-testid="button-comments"
+                            >
+                              <MessageCircle className="w-4 h-4 mr-1" />
+                              {Math.floor(Math.random() * 20) + 5} comments
+                            </Button>
+                            <Button 
+                              size="sm" 
+                              variant="ghost" 
+                              className="text-muted-foreground hover:text-foreground"
+                              data-testid="button-share"
+                            >
+                              <Share className="w-4 h-4 mr-1" />
+                              Share
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  </motion.div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Learning Preferences */}
+          <Card className="p-6 hover-elevate">
+            <h3 className="text-lg font-semibold mb-4">Customize Your Learning</h3>
+            {preferencesLoading ? (
+              <div className="grid md:grid-cols-3 gap-4">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="h-16 bg-muted animate-pulse rounded-lg" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">Age Group</label>
                   <Select 
-                    defaultValue={preferences?.userId ? user.ageGroup || "" : ""} 
+                    value={preferences?.userId ? user.ageGroup || "" : ""} 
                     onValueChange={(value) => handlePreferenceUpdate("ageGroup", value)}
                     data-testid="select-age-group"
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="hover-elevate">
                       <SelectValue placeholder="Select age group" />
                     </SelectTrigger>
                     <SelectContent>
@@ -222,11 +355,11 @@ export default function Dashboard() {
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">Favorite Subject</label>
                   <Select 
-                    defaultValue={preferences?.favoriteSubject || ""} 
+                    value={preferences?.favoriteSubject || ""} 
                     onValueChange={(value) => handlePreferenceUpdate("favoriteSubject", value)}
                     data-testid="select-favorite-subject"
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="hover-elevate">
                       <SelectValue placeholder="Select subject" />
                     </SelectTrigger>
                     <SelectContent>
@@ -241,11 +374,11 @@ export default function Dashboard() {
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">Learning Pace</label>
                   <Select 
-                    defaultValue={preferences?.learningPace || ""} 
+                    value={preferences?.learningPace || ""} 
                     onValueChange={(value) => handlePreferenceUpdate("learningPace", value)}
                     data-testid="select-learning-pace"
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="hover-elevate">
                       <SelectValue placeholder="Select pace" />
                     </SelectTrigger>
                     <SelectContent>
@@ -257,8 +390,8 @@ export default function Dashboard() {
                 </div>
               </div>
             )}
-          </CardContent>
-        </Card>
+          </Card>
+        </div>
       </div>
     </div>
   );
